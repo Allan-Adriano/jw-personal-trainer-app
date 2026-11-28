@@ -3,6 +3,7 @@ package com.jwpersonal.service;
 import com.jwpersonal.model.Appointment;
 import com.jwpersonal.model.AppointmentStatus;
 import com.jwpersonal.model.User;
+import com.jwpersonal.observer.SessaoEventPublisher;
 import com.jwpersonal.repository.IAppointmentRepository;
 import com.jwpersonal.strategy.CancelamentoStrategy;
 
@@ -15,10 +16,16 @@ public class AppointmentService {
 
     private final IAppointmentRepository appointmentRepository;
     private CancelamentoStrategy cancelamentoStrategy;
+    private final SessaoEventPublisher eventPublisher;
 
     public AppointmentService(IAppointmentRepository appointmentRepository, CancelamentoStrategy cancelamentoStrategy) {
         this.appointmentRepository = appointmentRepository;
         this.cancelamentoStrategy = cancelamentoStrategy;
+        this.eventPublisher = new SessaoEventPublisher();
+    }
+
+    public SessaoEventPublisher getEventPublisher(){
+        return eventPublisher;
     }
 
     //Permite trocar a politica de cancelamento
@@ -41,8 +48,13 @@ public class AppointmentService {
                 throw new RuntimeException("Conflito de horário. Escolha outro horário.");
             }
 
+
+
         Appointment appointment = new Appointment(personalId, aluno.getId(), data, horaInicio, horaFim);
             appointmentRepository.salvar(appointment);
+
+            //Observer que notifica sobre o novo agendamento.
+            eventPublisher.notificarTodos(appointment, "Nova sessão agendada para " + data + " às " + horaInicio);
         return appointment;
     }
 
@@ -68,6 +80,8 @@ public class AppointmentService {
         appointment.setStatus(AppointmentStatus.CONFIRMADO);
         appointment.setConfirmado(true);
         appointmentRepository.atualizar(appointment);
+        //Observe que notifica a confirmação
+        eventPublisher.notificarTodos(appointment, "Sessão confirmada pelo personal!");
     }
 
     //Cancela usando a politica definida (Strategy)
@@ -84,6 +98,8 @@ public class AppointmentService {
         //Aplica a política de cancelamento
         cancelamentoStrategy.cancelar(appointment,usuario,motivo);
         appointmentRepository.atualizar(appointment);
+        //Observe que notifica o cancelamento
+        eventPublisher.notificarTodos(appointment, "Sessão cancelada. Motivo: " + motivo);
     }
 
     //Reagendar sessão
@@ -111,6 +127,9 @@ public class AppointmentService {
         appointment.setConfirmado(false);
         appointment.setObservacao(motivo(usuario));
         appointmentRepository.atualizar(appointment);
+        //Observer que notifica o reagendamento
+        eventPublisher.notificarTodos(appointment, "Sessão reagendada para "
+                + novaData + " às " + novaHoraInicio);
     }
 
     public List<Appointment> listarPorAluno(int alunoId){
