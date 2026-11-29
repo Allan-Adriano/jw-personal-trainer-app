@@ -16,11 +16,13 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { AppointmentsScreen } from "./src/screens/AppointmentsScreen";
+import { WorkoutsScreen } from "./src/screens/WorkoutsScreen";
 
 export default function App() {
-  const [screen, setScreen] = useState<"login" | "home" | "appointments">(
-    "login",
-  );
+  const [screen, setScreen] = useState<
+    "login" | "home" | "appointments" | "workouts"
+  >("login");
+  const overlayOpen = screen === "appointments" || screen === "workouts";
   const [fontsLoaded, fontError] = useFonts({
     Poppins_400Regular,
     Montserrat_400Regular,
@@ -32,7 +34,7 @@ export default function App() {
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
-        if (screen === "appointments") {
+        if (overlayOpen) {
           setScreen("home");
           return true;
         }
@@ -42,7 +44,7 @@ export default function App() {
       },
     );
     return () => subscription.remove();
-  }, [screen]);
+  }, [screen, overlayOpen]);
 
   return (
     <SafeAreaProvider>
@@ -63,19 +65,25 @@ export default function App() {
           <>
             <View
               style={styles.fill}
-              accessibilityElementsHidden={screen === "appointments"}
+              accessibilityElementsHidden={overlayOpen}
               importantForAccessibility={
-                screen === "appointments" ? "no-hide-descendants" : "auto"
+                overlayOpen ? "no-hide-descendants" : "auto"
               }
             >
               <HomeScreen
                 onSignOut={() => setScreen("login")}
                 onOpenAppointments={() => setScreen("appointments")}
+                onOpenWorkouts={() => setScreen("workouts")}
               />
             </View>
             {screen === "appointments" && (
               <View style={StyleSheet.absoluteFill}>
                 <AppointmentsScreen onBack={() => setScreen("home")} />
+              </View>
+            )}
+            {screen === "workouts" && (
+              <View style={StyleSheet.absoluteFill}>
+                <WorkoutsScreen onBack={() => setScreen("home")} />
               </View>
             )}
           </>

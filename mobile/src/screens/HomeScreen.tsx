@@ -51,9 +51,11 @@ const tabs = [
 export function HomeScreen({
   onSignOut,
   onOpenAppointments,
+  onOpenWorkouts,
 }: {
   onSignOut: () => void;
   onOpenAppointments?: () => void;
+  onOpenWorkouts?: () => void;
 }) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -96,6 +98,8 @@ export function HomeScreen({
       setMenu("search");
     } else if (label === "Conta") {
       setMenu("account");
+    } else if (label === "Treinos" && onOpenWorkouts) {
+      onOpenWorkouts();
     } else {
       setNotice({
         title: label,
