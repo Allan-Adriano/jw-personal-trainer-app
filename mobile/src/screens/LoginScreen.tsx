@@ -16,10 +16,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Notice } from "../components/Notice";
 import { colors, fonts } from "../theme";
-
-type Props = { onEnterDemo: () => void };
-
-export function LoginScreen({ onEnterDemo }: Props) {
+type Props = {
+  onEnterDemo: (email: string) => void;
+  onBack?: () => void;
+  onRecovery?: () => void;
+};
+export function LoginScreen({ onEnterDemo, onBack, onRecovery }: Props) {
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
@@ -30,7 +32,6 @@ export function LoginScreen({ onEnterDemo }: Props) {
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const compact = Math.max(0.65, Math.min(height / 932, 1));
   const fieldWidth = Math.min(width, 430) - 74;
-
   function enter() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Erro: informe um e-mail válido.");
@@ -43,17 +44,16 @@ export function LoginScreen({ onEnterDemo }: Props) {
     }
     Keyboard.dismiss();
     setPassword("");
-    onEnterDemo();
+    onEnterDemo(email.trim());
   }
-
   function reset() {
     Keyboard.dismiss();
     setEmail("");
     setPassword("");
     setError("");
     setVisible(false);
+    onBack?.();
   }
-
   return (
     <View style={styles.screen}>
       <Image
@@ -181,7 +181,9 @@ export function LoginScreen({ onEnterDemo }: Props) {
             </View>
             <Pressable
               accessibilityRole="button"
-              onPress={() => setRecoveryOpen(true)}
+              onPress={() =>
+                onRecovery ? onRecovery() : setRecoveryOpen(true)
+              }
               hitSlop={8}
               style={styles.recovery}
             >
@@ -219,7 +221,6 @@ export function LoginScreen({ onEnterDemo }: Props) {
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.white },
