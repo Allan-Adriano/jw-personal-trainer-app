@@ -14,7 +14,7 @@ Prévia Android do front em React Native, Expo e TypeScript, baseada nas telas d
 - Instrutor: navegação própria; alunos; cadastro local; planos por semana e dia; edição de séries, repetições, tempo e observações; criação de posts e exercícios com mídia local; perfil; disponibilidade e acesso a planos.
 - Android: botão voltar; áreas seguras; teclado; seletor de arquivos do sistema; persistência local da prévia; compartilhamento pelo sistema.
 
-As imagens e os ícones ficam em `assets/figma`, sem URLs temporárias do Figma em tempo de execução. As fontes também são empacotadas localmente.
+As imagens ficam em `assets/figma` e os ícones SVG originais em `src/frontend/assets.ts`, sem URLs temporárias do Figma em tempo de execução. As fontes também são empacotadas localmente.
 
 ## Limites da prévia
 

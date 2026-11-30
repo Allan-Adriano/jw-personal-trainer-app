@@ -11,6 +11,6 @@
     "android": {
       "package": "com.jwpersonal.mobile"
     },
-    "plugins": ["expo-font", "expo-image"]
+    "plugins": ["expo-font", "expo-image", "./plugins/withLocalPreview"]
   }
 }
