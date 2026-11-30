@@ -1,0 +1,60 @@
+name: APK de testes do front
+
+on:
+  push:
+    branches: [feat/finalizacao-frontend]
+    paths: [mobile/**, .github/workflows/android-preview.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Instalar dependências do front
+        run: npm ci
+      - name: Validar TypeScript
+        run: npm run typecheck
+      - name: Testar fluxos do front
+        run: npm test -- --watch=false
+      - name: Gerar projeto Android do front
+        run: npx expo prebuild --platform android --no-install
+      - name: Gerar APK independente do Metro
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleRelease --no-daemon --max-workers 2 --stacktrace -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -Pandroid.enableMinifyInReleaseBuilds=false -Pandroid.enablePngCrunchInReleaseBuilds=false
+      - name: Preparar APK de testes
+        run: |
+          mkdir -p apk
+          cp android/app/build/outputs/apk/release/app-release.apk apk/JW-Personal-Trainer-front.apk
+          sha256sum apk/JW-Personal-Trainer-front.apk > apk/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JW-Personal-Trainer-APK
+          path: mobile/apk/
+          retention-days: 14
