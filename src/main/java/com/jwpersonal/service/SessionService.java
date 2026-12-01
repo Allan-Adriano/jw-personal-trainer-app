@@ -1,9 +1,12 @@
 package com.jwpersonal.service;
 
+import com.jwpersonal.database.DatabaseConnection;
 import com.jwpersonal.model.*;
 import com.jwpersonal.repository.IAppointmentRepository;
 import com.jwpersonal.repository.ISessionRepository;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -32,19 +35,49 @@ public class SessionService {
         if (sessaoExistente.isPresent() && sessaoExistente.get().isRegistrada()) {
             throw new RuntimeException("Sessão já foi registrada anteriormente.");
         }
+        Connection conn = null;
+        try {
+            conn = DatabaseConnection.getInstance().getConnection();
+            conn.setAutoCommit(false); // inicia transação
 
-        Session session = new Session(appointmentId);
-        session.setStatus(SessionStatus.REALIZADA);
-        session.setObservacoes(observacoes);
-        session.setConcluidoEm(LocalDateTime.now());
-        session.setRegistrada(true);
+            Session session = new Session(appointmentId);
+            session.setStatus(SessionStatus.REALIZADA);
+            session.setObservacoes(observacoes);
+            session.setConcluidoEm(LocalDateTime.now());
+            session.setRegistrada(true);
 
-        // Atualiza o status do agendamento
-        appointment.setStatus(AppointmentStatus.REALIZADO);
-        appointmentRepository.atualizar(appointment);
+            // Atualiza o agendamento
+            appointment.setStatus(AppointmentStatus.REALIZADO);
+            appointmentRepository.atualizar(appointment);
 
-        sessionRepository.salvar(session);
-        return session;
+            // Salva a sessão
+            sessionRepository.salvar(session);
+
+            conn.commit(); // confirma tudo
+            return session;
+
+        } catch (Exception e) {
+
+            // Se qualquer coisa falhar, desfaz tudo
+            if (conn != null) {
+                try {
+                    conn.rollback();
+                } catch (SQLException ex) {
+                    throw new RuntimeException("Erro ao desfazer transação: " + ex.getMessage());
+                }
+            }
+            throw new RuntimeException("Erro ao registrar sessão: " + e.getMessage());
+
+        } finally {
+
+            if (conn != null) {
+                try {
+                    conn.setAutoCommit(true); // restaura comportamento padrão
+                } catch (SQLException e) {
+                    throw new RuntimeException("Erro ao restaurar conexão: " + e.getMessage());
+                }
+            }
+        }
     }
 
     // RN07 — Registrar ausência do aluno
