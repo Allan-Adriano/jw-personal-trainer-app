@@ -1,158 +1,80 @@
 package com.jwpersonal.service;
 
-import com.jwpersonal.model.Appointment;
-import com.jwpersonal.model.AppointmentStatus;
 import com.jwpersonal.model.User;
-import com.jwpersonal.repository.IAppointmentRepository;
-import com.jwpersonal.strategy.CancelamentoSimples;
+import com.jwpersonal.repository.IUserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 public class AuthServiceTest {
 
-    private AppointmentService appointmentService;
-    private Map<Integer, Appointment> banco;
+    private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        banco = new HashMap<>();
-
-        IAppointmentRepository repositoryFake = new IAppointmentRepository() {
-
+        IUserRepository userRepositoryFake = new IUserRepository() {
             @Override
-            public void salvar(Appointment a) {
-                a.setId(banco.size() + 1);
-                banco.put(a.getId(), a);
+            public Optional<User> buscarPorEmail(String email) {
+                if (email.equals("aluno@test.com")) {
+                    User user = new User("Allan", "aluno@test.com", "123456", "aluno");
+                    user.setId(1);
+                    return Optional.of(user);
+                }
+                return Optional.empty();
             }
+            @Override
+            public void salvar(User user) {}
 
             @Override
-            public Optional<Appointment> buscarPorId(int id) {
-                return Optional.ofNullable(banco.get(id));
-            }
+            public Optional<User> buscarPorId(int id) { return Optional.empty(); }
 
             @Override
-            public List<Appointment> listarPorAluno(int alunoId) { return new ArrayList<>(); }
+            public java.util.List<User> listarAlunos() { return new ArrayList<>(); }
 
             @Override
-            public List<Appointment> listarPorPersonal(int personalId) { return new ArrayList<>(); }
-
-            @Override
-            public List<Appointment> listarPorData(int personalId, LocalDate data) { return new ArrayList<>(); }
-
-            @Override
-            public boolean existeConflito(int personalId, LocalDate data,
-                                          LocalTime horaInicio, LocalTime horaFim) {
-                return banco.values().stream().anyMatch(a ->
-                        a.getPersonalId() == personalId &&
-                                a.getData().equals(data) &&
-                                a.getStatus() != AppointmentStatus.CANCELADO &&
-                                a.getHoraInicio().isBefore(horaFim) &&
-                                a.getHoraFim().isAfter(horaInicio));
-            }
-
-            @Override
-            public void atualizar(Appointment a) {
-                banco.put(a.getId(), a);
-            }
+            public void atualizar(User user) {}
         };
-
-        appointmentService = new AppointmentService(repositoryFake, new CancelamentoSimples());
+        authService = new AuthService(userRepositoryFake);
     }
 
     @Test
-    void deveAgendarSessaoComSucesso() {
-        User aluno = new User("Allan", "aluno@test.com", "123456", "aluno");
-        aluno.setId(1);
-
-        Appointment a = appointmentService.agendar(aluno, 1,
-                LocalDate.now().plusDays(1),
-                LocalTime.of(10, 0),
-                LocalTime.of(11, 0));
-
-        assertNotNull(a);
-        assertEquals(AppointmentStatus.AGENDADO, a.getStatus());
+    void deveRetornarUsuarioQuandoLoginCorreto() {
+        User user = authService.login("aluno@test.com", "123456");
+        assertNotNull(user);
+        assertEquals("aluno@test.com", user.getEmail());
     }
 
     @Test
-    void deveImpedirConflitoDeHorarios() {
-        User aluno = new User("Allan", "aluno@test.com", "123456", "aluno");
-        aluno.setId(1);
-
-        // Primeiro agendamento
-        appointmentService.agendar(aluno, 1,
-                LocalDate.now().plusDays(1),
-                LocalTime.of(10, 0),
-                LocalTime.of(11, 0));
-
-        // Segundo agendamento no mesmo horário
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            appointmentService.agendar(aluno, 1,
-                    LocalDate.now().plusDays(1),
-                    LocalTime.of(10, 30),
-                    LocalTime.of(11, 30));
-        });
-
-        assertTrue(exception.getMessage().contains("Conflito de horário"));
+    void deveRetornarErroQuandoSenhaIncorreta() {
+        RuntimeException ex = assertThrows(RuntimeException.class, () ->
+                authService.login("aluno@test.com", "senhaerrada"));
+        assertEquals("Senha incorreta.", ex.getMessage());
     }
 
     @Test
-    void deveImpedirConfirmacaoDuplicada() {
-        User aluno = new User("Allan", "aluno@test.com", "123456", "aluno");
-        aluno.setId(1);
-        User personal = new User("Personal", "personal@test.com", "123456", "personal");
-        personal.setId(2);
-
-        Appointment a = appointmentService.agendar(aluno, 2,
-                LocalDate.now().plusDays(1),
-                LocalTime.of(10, 0),
-                LocalTime.of(11, 0));
-
-        // Primeira confirmação
-        appointmentService.confirmar(a.getId(), personal);
-
-        // Segunda confirmação — deve lançar erro
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            appointmentService.confirmar(a.getId(), personal);
-        });
-
-        assertEquals("Agendamento já foi confirmado.", exception.getMessage());
+    void deveRetornarErroQuandoUsuarioNaoEncontrado() {
+        RuntimeException ex = assertThrows(RuntimeException.class, () ->
+                authService.login("inexistente@test.com", "123456"));
+        assertEquals("Usuário não encontrado.", ex.getMessage());
     }
 
     @Test
-    void deveCancelarAgendamentoComSucesso() {
-        User aluno = new User("Allan", "aluno@test.com", "123456", "aluno");
-        aluno.setId(1);
-
-        Appointment a = appointmentService.agendar(aluno, 1,
-                LocalDate.now().plusDays(1),
-                LocalTime.of(10, 0),
-                LocalTime.of(11, 0));
-
-        appointmentService.cancelar(a.getId(), aluno, "Motivo teste");
-
-        assertEquals(AppointmentStatus.CANCELADO, banco.get(a.getId()).getStatus());
+    void deveImpedirCadastroComEmailDuplicado() {
+        User novoUser = new User("Dyego", "aluno@test.com", "654321", "aluno");
+        RuntimeException ex = assertThrows(RuntimeException.class, () ->
+                authService.cadastrar(novoUser));
+        assertEquals("Email já cadastrado.", ex.getMessage());
     }
 
     @Test
-    void deveImpedirAlunoDeConfirmarSessao() {
+    void deveNegarAcessoQuandoPerfilIncorreto() {
         User aluno = new User("Allan", "aluno@test.com", "123456", "aluno");
-        aluno.setId(1);
-
-        Appointment a = appointmentService.agendar(aluno, 1,
-                LocalDate.now().plusDays(1),
-                LocalTime.of(10, 0),
-                LocalTime.of(11, 0));
-
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            appointmentService.confirmar(a.getId(), aluno);
-        });
-
-        assertTrue(exception.getMessage().contains("Apenas o personal"));
+        RuntimeException ex = assertThrows(RuntimeException.class, () ->
+                authService.verificarPermissao(aluno, "personal"));
+        assertTrue(ex.getMessage().contains("Acesso negado"));
     }
 }
